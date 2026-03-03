@@ -1,0 +1,230 @@
+--// SERVICES
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+
+--// VARIABLES
+local markBananas = false
+local markRunners = false
+local highlightColor = Color3.fromRGB(255,255,0)
+
+--// GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "EyeSpieGUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0,240,0,170)
+main.Position = UDim2.new(0.4,0,0.3,0)
+main.BackgroundColor3 = Color3.fromRGB(15,15,25)
+main.BorderSizePixel = 0
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,12)
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(0,170,255)
+mainStroke.Thickness = 2
+mainStroke.Parent = main
+
+-- TITLE BAR
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1,0,0,35)
+titleBar.BackgroundTransparency = 1
+titleBar.Parent = main
+titleBar.Active = true
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0.65,0,1,0)
+title.Position = UDim2.new(0.05,0,0,0)
+title.BackgroundTransparency = 1
+title.Text = "👁 EyeSpie"
+title.TextColor3 = Color3.fromRGB(0,170,255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = titleBar
+
+-- MINIMIZE BUTTON
+local minimize = Instance.new("TextButton")
+minimize.Size = UDim2.new(0,30,0,25)
+minimize.Position = UDim2.new(0.82,0,0.2,0)
+minimize.Text = "-"
+minimize.Font = Enum.Font.GothamBold
+minimize.TextScaled = true
+minimize.BackgroundColor3 = Color3.fromRGB(30,30,50)
+minimize.TextColor3 = Color3.fromRGB(0,170,255)
+minimize.Parent = titleBar
+Instance.new("UICorner", minimize)
+
+-- CONTENT
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1,0,1,-40)
+content.Position = UDim2.new(0,0,0,40)
+content.BackgroundTransparency = 1
+content.Parent = main
+
+-- BUTTON CREATOR
+local function makeButton(text, y)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0.85,0,0,30)
+	b.Position = UDim2.new(0.075,0,0,y)
+	b.BackgroundColor3 = Color3.fromRGB(25,25,45)
+	b.TextColor3 = Color3.fromRGB(200,200,255)
+	b.TextScaled = true
+	b.Font = Enum.Font.Gotham
+	b.Text = text
+	b.Parent = content
+	
+	Instance.new("UICorner", b)
+	return b
+end
+
+local bananaBtn = makeButton("Mark Bananas: OFF",0)
+local runnerBtn = makeButton("Mark Runners: OFF",40)
+local colorBtn  = makeButton("Change Color",80)
+
+-- 🔥 MINIMIZE / MAXIMIZE SYSTEM
+local minimized = false
+
+minimize.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	
+	if minimized then
+		content.Visible = false
+		minimize.Text = "+"
+		TweenService:Create(main, TweenInfo.new(0.25), {
+			Size = UDim2.new(0,240,0,40)
+		}):Play()
+	else
+		content.Visible = true
+		minimize.Text = "-"
+		TweenService:Create(main, TweenInfo.new(0.25), {
+			Size = UDim2.new(0,240,0,170)
+		}):Play()
+	end
+end)
+
+-- 🔥 DRAG PC + MOBILE
+local dragging = false
+local dragStart
+local startPos
+
+titleBar.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+	end
+end)
+
+titleBar.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+titleBar.InputChanged:Connect(function(input)
+	if dragging and (
+		input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch
+	) then
+		
+		local delta = input.Position - dragStart
+		
+		main.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+--// COLOR SYSTEM
+local colors = {
+	Color3.fromRGB(255,255,0),
+	Color3.fromRGB(255,0,0),
+	Color3.fromRGB(0,255,0),
+	Color3.fromRGB(0,170,255),
+	Color3.fromRGB(255,0,255)
+}
+
+local colorIndex = 1
+
+colorBtn.MouseButton1Click:Connect(function()
+	colorIndex += 1
+	if colorIndex > #colors then
+		colorIndex = 1
+	end
+	
+	highlightColor = colors[colorIndex]
+	mainStroke.Color = highlightColor
+	title.TextColor3 = highlightColor
+end)
+
+bananaBtn.MouseButton1Click:Connect(function()
+	markBananas = not markBananas
+	bananaBtn.Text = "Mark Bananas: " .. (markBananas and "ON" or "OFF")
+end)
+
+runnerBtn.MouseButton1Click:Connect(function()
+	markRunners = not markRunners
+	runnerBtn.Text = "Mark Runners: " .. (markRunners and "ON" or "OFF")
+end)
+
+--// HIGHLIGHT SYSTEM (ORIGINAL)
+local function addHighlight(model)
+	if not model:FindFirstChild("EyeSpieHighlight") then
+		local h = Instance.new("Highlight")
+		h.Name = "EyeSpieHighlight"
+		h.Adornee = model
+		h.FillColor = highlightColor
+		h.OutlineColor = highlightColor
+		h.FillTransparency = 0
+		h.OutlineTransparency = 0
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.Parent = model
+	end
+end
+
+local function removeAllHighlights()
+	for _,v in pairs(workspace:GetDescendants()) do
+		if v:IsA("Highlight") and v.Name == "EyeSpieHighlight" then
+			v:Destroy()
+		end
+	end
+end
+
+while true do
+	task.wait(0.5)
+	removeAllHighlights()
+	
+	if markBananas then
+		local folder = workspace:FindFirstChild("GameBananas")
+		if folder then
+			for _,playerFolder in pairs(folder:GetChildren()) do
+				for _,obj in pairs(playerFolder:GetChildren()) do
+					if obj:IsA("Model") then
+						addHighlight(obj)
+					end
+				end
+			end
+		end
+	end
+	
+	if markRunners then
+		for _,plr in pairs(Players:GetPlayers()) do
+			if plr ~= player and plr.Team and plr.Team.Name == "Runners" then
+				if plr.Character then
+					addHighlight(plr.Character)
+				end
+			end
+		end
+	end
+end
